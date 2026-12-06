@@ -23,9 +23,8 @@ fwrite(STDERR, "runtime=$runtime driver=" . get_class(fiber\curl\driver()) . "\n
 
 $port = 19000 + getmypid() % 1000;
 define('FI_BASE', "http://127.0.0.1:$port");
-$proc = proc_open([PHP_BINARY, '-n', '-S', "127.0.0.1:$port", __DIR__ . '/server.php'],
-    [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes,
-    null, ['PHP_CLI_SERVER_WORKERS' => '16']);
+$proc = proc_open([PHP_BINARY, '-n', __DIR__ . '/server.php', (string) $port],
+    [['pipe', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes);
 register_shutdown_function(static function () use ($proc) {
     proc_terminate($proc);
 });

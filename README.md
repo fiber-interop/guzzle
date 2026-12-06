@@ -103,7 +103,7 @@ FI_RUNTIME=revolt vendor/bin/phpunit         # revolt | amp | react | phasync | 
 FI_RUNTIME=phasync FI_DRIVER=native php -d extension=phasync.so vendor/bin/phpunit
 ```
 
-A `php -S` fixture serves the requests, so no network is needed.
+A local fixture server (`tests/server.php`, plain PHP, one process) serves the requests, so no network is needed. It answers concurrent requests concurrently: the overlap tests require ten 200 ms requests to finish in under 0.4 s on every runtime, Swoole included.
 
 ## License
 

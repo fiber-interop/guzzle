@@ -36,7 +36,23 @@ final class GuzzleTest extends TestCase
             fn() => go(fn() => (string) $c->get('/slow?ms=200')->getBody()), range(1, 10))));
         $elapsed = microtime(true) - $t0;
         $this->assertSame(array_fill(0, 10, 'slow'), $r);
-        $this->assertLessThan(1.5, $elapsed, "10 x 200 ms took {$elapsed}s");
+        $this->assertLessThan(0.4, $elapsed, "10 x 200 ms took {$elapsed}s: not all at once");   // one 0.2 s wave, not two
+    }
+
+    public function testTheFixtureAnswersSimultaneousRequestsTogether(): void
+    {
+        // Regression: php -S (PHP_CLI_SERVER_WORKERS) served connections that arrived together in
+        // waves of 0.2 s, so runtimes that connect all at once (Swoole) looked 2-8x slower.
+        $conns = [];
+        for ($i = 0; $i < 10; $i++) {
+            $conns[] = $s = stream_socket_client(str_replace('http://', 'tcp://', FI_BASE));
+            fwrite($s, "GET /slow?ms=200 HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n");
+        }
+        $t0 = microtime(true);
+        foreach ($conns as $s) {
+            $this->assertStringEndsWith('slow', stream_get_contents($s));
+        }
+        $this->assertLessThan(0.4, microtime(true) - $t0);
     }
 
     public function testPromisesInOneTaskOverlap(): void
@@ -46,7 +62,7 @@ final class GuzzleTest extends TestCase
         $r = run(fn() => Utils::all(array_map(fn() => $c->getAsync('/slow?ms=200'), range(1, 10)))->wait());
         $elapsed = microtime(true) - $t0;
         $this->assertSame(array_fill(0, 10, 'slow'), array_map(fn($x) => (string) $x->getBody(), $r));
-        $this->assertLessThan(1.5, $elapsed, "10 x 200 ms took {$elapsed}s");
+        $this->assertLessThan(0.4, $elapsed, "10 x 200 ms took {$elapsed}s: not all at once");   // one 0.2 s wave, not two
     }
 
     public function testOtherTasksRunWhileWaiting(): void
